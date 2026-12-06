@@ -434,3 +434,104 @@ test('Creatures & Procedural PBR Textures: Pterodactyl rig and all procedural te
     }
   });
 });
+
+test('World Builder Regression: Boss Zones (5, 10, 15) keep the entire extended Boss Duel corridor free of solid scenery obstructions (volcano, cliffs, landmarks)', () => {
+  withMockDocument(() => {
+    const bossLevels = LEVELS.filter((lvl) => Boolean(lvl.bossId));
+    assert.deepEqual(
+      bossLevels.map((l) => l.number),
+      [5, 10, 15],
+      'Expected exactly 3 Campaign Boss Zones (5, 10, 15)'
+    );
+
+    const meshBox = new THREE.Box3();
+    const instMatrix = new THREE.Matrix4();
+    const instBox = new THREE.Box3();
+
+    for (const lvl of bossLevels) {
+      const layout = generateLevelLayout(lvl.index);
+      assert.ok(layout.bossEncounter, `Zone ${lvl.number} must define bossEncounter`);
+
+      const world = buildLevelWorld(layout, 2, false);
+      try {
+        world.group.updateMatrixWorld(true);
+
+        // Playable 5-lane Boss Duel sightline volume (lanes [-6.4..+6.4] + clearance margin)
+        // from Boss startZ past arenaWrapLimitZ (-(length + 340)) + Boss lead/defeat coast
+        const bossCorridor = new THREE.Box3(
+          new THREE.Vector3(-7.4, 0.6, -(lvl.length + 400)),
+          new THREE.Vector3(7.4, 8.2, layout.bossEncounter.startZ)
+        );
+        const coreSightline = new THREE.Box3(
+          new THREE.Vector3(-5.5, 0.6, -(lvl.length + 400)),
+          new THREE.Vector3(5.5, 6.2, layout.bossEncounter.startZ)
+        );
+        const canopySet = new Set<THREE.InstancedMesh>(world.swayingCanopies);
+
+        let foundExtendedFloor = false;
+
+        world.group.traverse((obj) => {
+          if (obj === world.skyDome) return;
+          if (world.atmosphere && obj === world.atmosphere.group) return;
+          if (!(obj instanceof THREE.Mesh)) return;
+          // Skip children of atmosphere (ambient weather/pterosaurs/fireflies)
+          let parent = obj.parent;
+          while (parent) {
+            if (world.atmosphere && parent === world.atmosphere.group) return;
+            parent = parent.parent;
+          }
+
+          // Skip transparent additive/mist/plume overlays (only opaque solid geometry can blank the screen)
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          if (mats.every((m) => m.transparent)) return;
+
+          if (obj instanceof THREE.InstancedMesh) {
+            obj.geometry.computeBoundingBox();
+            const baseBox = obj.geometry.boundingBox;
+            if (!baseBox) return;
+            const checkBox = canopySet.has(obj) ? coreSightline : bossCorridor;
+            for (let i = 0; i < obj.count; i++) {
+              obj.getMatrixAt(i, instMatrix);
+              instMatrix.premultiply(obj.matrixWorld);
+              instBox.copy(baseBox).applyMatrix4(instMatrix);
+              assert.equal(
+                instBox.intersectsBox(checkBox),
+                false,
+                `Zone ${lvl.number} InstancedMesh instance ${i} must not obstruct Boss Duel corridor (box z=[${instBox.min.z.toFixed(1)}, ${instBox.max.z.toFixed(1)}], x=[${instBox.min.x.toFixed(1)}, ${instBox.max.x.toFixed(1)}], y=[${instBox.min.y.toFixed(1)}, ${instBox.max.y.toFixed(1)}])`
+              );
+            }
+            return;
+          }
+
+          meshBox.setFromObject(obj);
+
+          // Track the playable floor / basin extending past the Boss Arena wrap limit
+          if (
+            meshBox.max.y <= 0.15 &&
+            meshBox.min.x <= -9 &&
+            meshBox.max.x >= 9 &&
+            meshBox.min.z <= -(lvl.length + 460)
+          ) {
+            foundExtendedFloor = true;
+            return;
+          }
+
+          assert.equal(
+            meshBox.intersectsBox(bossCorridor),
+            false,
+            `Zone ${lvl.number} solid mesh must not intersect Boss Duel corridor (mesh x=[${meshBox.min.x.toFixed(1)}, ${meshBox.max.x.toFixed(1)}], y=[${meshBox.min.y.toFixed(1)}, ${meshBox.max.y.toFixed(1)}], z=[${meshBox.min.z.toFixed(1)}, ${meshBox.max.z.toFixed(1)}])`
+          );
+        });
+
+        assert.equal(
+          foundExtendedFloor,
+          true,
+          `Zone ${lvl.number} must have continuous ground/trail extending past -(length + 460)`
+        );
+      } finally {
+        world.dispose();
+      }
+    }
+  });
+});
+

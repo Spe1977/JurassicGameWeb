@@ -1977,6 +1977,7 @@ export class JurassicEngine {
           sh.z += shiftZ;
           sh.targetZ += shiftZ;
         }
+        world?.atmosphere?.update(this.sim.x, this.sim.z, this.elapsedTime, 0);
       }
 
       const wasFuriousBeforeBoss = this.sim.furyTimer > 0;

@@ -2033,4 +2033,111 @@ test('Extended Coverage: Seismic Roar range clearing, Touch drag/swipe discrimin
   assert.equal(computeNextLaneIndex(0, 3, 1), 4);
 });
 
+test('Zone 15 Super Boss Regression: spinoMeteor completes all 3 phases, exercises meteorBarrage/sailSweep/shockwave, spawns double Phase 3 orbs, and survives repeated arena Z-wraps cleanly', () => {
+  const layout = generateLevelLayout(14);
+  assert.equal(layout.level.number, 15);
+  assert.ok(layout.bossEncounter, 'Zone 15 must define spinoMeteor bossEncounter');
+  assert.equal(layout.bossEncounter.bossId, 'spinoMeteor');
+  assert.equal(layout.bossEncounter.maxHp, 9);
+  assert.equal(layout.bossEncounter.phases, 3);
+
+  const boss = createBossDuelState(layout.bossEncounter)!;
+  const sim = createInitialPlayerState();
+  sim.z = layout.bossEncounter.startZ - 1;
+  sim.vz = -layout.level.baseSpeed;
+
+  const arenaWrapLimitZ = -(layout.level.length + 340);
+  const seenKinds = new Set<string>();
+  const seenPhases = new Set<number>([1]);
+  let wrapCount = 0;
+  let phase3DoubleOrbSeen = false;
+  let defeatedTriggered = false;
+
+  const dt = 0.05;
+  for (let step = 0; step < 2400; step++) {
+    sim.z += sim.vz * dt;
+    sim.distanceTraveled += Math.abs(sim.vz * dt);
+    sim.furyTimer = 0;
+    sim.furyGauge = 0;
+    sim.invulnTimer = Math.max(0, sim.invulnTimer - dt);
+
+    // Mirror engine.ts seamless Boss Arena Z-wrap
+    if (boss.active && !boss.defeated && sim.z < arenaWrapLimitZ) {
+      const shiftZ = 240;
+      sim.z += shiftZ;
+      boss.bossZ += shiftZ;
+      for (const atk of boss.attacks) atk.z += shiftZ;
+      for (const orb of boss.orbs) orb.z += shiftZ;
+      for (const sh of boss.shots) {
+        sh.z += shiftZ;
+        sh.targetZ += shiftZ;
+      }
+      wrapCount++;
+    }
+
+    // First survive 2 full arena Z-wraps while dodging safely, then collect Energetic Amber Orbs to clear all 3 phases!
+    const activeOrb = boss.orbs.find((o) => !o.collected);
+    const activeLaneAtk = boss.attacks.find(
+      (a) => !a.resolved && a.lanes.length > 0
+    );
+    if (wrapCount >= 2 && activeOrb) {
+      sim.x = activeOrb.x;
+    } else if (activeLaneAtk) {
+      const safeX = LANE_X_POSITIONS.find(
+        (lx) => !activeLaneAtk.lanes.some((dx) => Math.abs(dx - lx) < 1.5) &&
+          (!activeOrb || Math.abs(lx - activeOrb.x) > 2.0)
+      );
+      if (typeof safeX === 'number') sim.x = safeX;
+    } else if (activeOrb) {
+      // Stay out of orb lane during initial wrap endurance test
+      sim.x = activeOrb.x > 0 ? -6.0 : 6.0;
+    }
+    const approachingWave = boss.attacks.find(
+      (a) => !a.resolved && (a.kind === 'shockwave' || a.kind === 'sailSweep') && a.z > sim.z - 6
+    );
+    if (approachingWave?.kind === 'shockwave') {
+      sim.y = 1.6;
+      sim.crouching = false;
+    } else if (approachingWave?.kind === 'sailSweep') {
+      sim.y = 0;
+      sim.crouching = true;
+    } else {
+      sim.y = 0;
+      sim.crouching = false;
+    }
+
+    const ev = stepBossDuel(boss, sim, DEFAULT_DINO_CONFIG, dt);
+    seenPhases.add(boss.phase);
+    for (const atk of boss.attacks) {
+      seenKinds.add(atk.kind);
+    }
+    if (boss.phase === 3 && boss.orbs.filter((o) => !o.collected).length >= 2) {
+      phase3DoubleOrbSeen = true;
+    }
+    if (ev.defeated) {
+      defeatedTriggered = true;
+    }
+
+    // All coordinates must stay strictly finite across every tick and arena wrap
+    assert.ok(Number.isFinite(sim.z) && Number.isFinite(boss.bossZ) && Number.isFinite(boss.bossX));
+    assert.ok(sim.z >= -(layout.level.length + 420), `Zone 15 player Z (${sim.z}) must stay within extended Boss Arena bounds`);
+
+    if (boss.defeated && boss.defeatTimer <= 0) {
+      break;
+    }
+  }
+
+  assert.equal(defeatedTriggered, true, 'Zone 15 Super Boss must be defeatable through normal Amber Orb counter-shots');
+  assert.equal(boss.defeated, true);
+  assert.equal(boss.defeatTimer, 0, 'KO defeatTimer must drain cleanly to 0 for Victory transition');
+  assert.ok(seenPhases.has(1) && seenPhases.has(2) && seenPhases.has(3), 'All 3 Super Boss phases must occur');
+  assert.ok(seenKinds.has('meteorBarrage'), 'spinoMeteor must fire meteorBarrage');
+  assert.ok(seenKinds.has('sailSweep'), 'spinoMeteor must fire sailSweep');
+  assert.ok(seenKinds.has('shockwave'), 'spinoMeteor must fire shockwave');
+  assert.equal(phase3DoubleOrbSeen, true, 'Phase 3 must spawn double Energetic Amber Orbs');
+  assert.ok(wrapCount >= 1, `Expected Zone 15 9-HP Boss duel to wrap arena at least once (got ${wrapCount})`);
+  assert.equal(sim.damageTaken, 0, 'Dodging waves & steering to orbs must yield a fair hitless clear');
+});
+
+
 

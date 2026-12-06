@@ -88,14 +88,14 @@ export function GameHud({
       {/* TOP BAR: Compact perimeter corner clusters leaving >85% viewport clear */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Vitality Hearts + Zone & Distance Progress */}
-        <div className="bg-[#121f16]/88 border-2 border-[#d99b38]/55 rounded-xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)] min-w-0 flex-1 max-w-[196px] sm:max-w-none sm:flex-none sm:min-w-[248px]">
-          <div className="flex items-center justify-between gap-2 sm:gap-3">
-            <div className="flex items-center gap-0.5 sm:gap-1" aria-label={t.healthAria(hud.hp, hud.maxHp)}>
+        <div className="bg-[#121f16]/88 border-2 border-[#d99b38]/55 rounded-xl px-2 py-2 sm:px-3.5 sm:py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)] min-w-0 flex-1 max-w-[196px] sm:max-w-none sm:flex-none sm:min-w-[248px] overflow-hidden">
+          <div className="flex items-center justify-between gap-1 sm:gap-3 min-w-0">
+            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 scale-90 origin-left sm:scale-100" aria-label={t.healthAria(hud.hp, hud.maxHp)}>
               {Array.from({ length: hud.maxHp }).map((_, i) => (
                 <HeartSocketIcon key={i} filled={i < hud.hp} />
               ))}
             </div>
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#f5b82e] whitespace-nowrap">
+            <span className="text-[9.5px] sm:text-[11px] font-extrabold uppercase tracking-normal sm:tracking-wider text-[#f5b82e] whitespace-nowrap truncate">
               {isEndless
                 ? `${t.endlessShort} · S${hud.endlessSector}`
                 : `${t.zoneWord} ${hud.levelNumber}/${LEVELS.length}`}
@@ -256,12 +256,12 @@ export function GameHud({
         </div>
       </div>
 
-      {/* Top-Center Contextual Cue: Anchored cleanly below top HUD bar on mobile and top-center on desktop */}
-      <div className="fixed top-[126px] sm:top-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center gap-1.5 max-w-[92vw]">
+      {/* Top-Center Contextual Cue: Positioned below top HUD cards on mobile/laptop to prevent overlapping PUNTI/COMBO, and top-center on ultra-wide */}
+      <div className="fixed top-[118px] sm:top-[84px] 2xl:top-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center gap-1.5 max-w-[92vw]">
         {hud.bossActive && hud.bossMaxHp > 0 && (
           <div
             data-testid="hud-boss-bar"
-            className="w-[292px] sm:w-[420px] md:w-[448px] px-3.5 py-2 rounded-xl bg-[#190e12]/94 border-2 shadow-[0_10px_28px_rgba(0,0,0,0.65)]"
+            className="w-[296px] sm:w-[392px] 2xl:w-[432px] px-3.5 py-2 rounded-xl bg-[#190e12]/94 border-2 shadow-[0_10px_28px_rgba(0,0,0,0.65)]"
             style={{ borderColor: hud.bossAccentHex }}
           >
             <div className="flex items-center justify-between gap-2">

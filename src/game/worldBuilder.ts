@@ -577,7 +577,7 @@ export function buildLevelWorld(
   );
 
   const landmarkEndZ = isBossZone
-    ? startZ - level.length - 420
+    ? startZ - level.length - 490
     : startZ - level.length + 28;
 
   for (let lz = startZ - 36; lz > landmarkEndZ; lz -= 78) {
@@ -1484,8 +1484,12 @@ export function buildLevelWorld(
   }
 
   if (horizonCfg.hasVolcano && !isEndlessChunk) {
-    // Distant towering volcanic peak crowning the far sanctuary horizon
-    const volcanoZ = startZ - level.length - 95;
+    // Distant towering volcanic peak crowning the far sanctuary horizon,
+    // positioned well beyond the extended Boss Duel arena corridor on Boss Zones.
+    const trailEndZ = surfaceCenterZ - trailLen * 0.5;
+    const volcanoZ = isBossZone
+      ? trailEndZ - 110
+      : startZ - level.length - 125;
     const volcano = createDistantVolcanoLandmark(
       volcanoZ,
       horizonCfg.volcanoGlow,
