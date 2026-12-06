@@ -1,0 +1,6 @@
+{
+  "name": "Giurassico 3D: Avventura nella Giungla",
+  "description": "Gioco 3D interattivo ambientato nell'era giurassica con dinosauri personalizzabili, abilità speciali, suoni ambientali realistici e 10 zone uniche della giungla preistorica.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
